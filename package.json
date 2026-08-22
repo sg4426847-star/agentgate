@@ -1,0 +1,28 @@
+{
+  "name": "agentgate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pay-per-call AI tool marketplace with x402 Algorand payments and usage-based trust scores.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test:agent": "node scripts/testAgent.js",
+    "test:smoke": "node scripts/testAgent.js --smoke"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@x402/avm": "^2.23.0",
+    "@x402/core": "^2.23.0",
+    "@x402/express": "^2.23.0",
+    "@x402/fetch": "^2.23.0",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "algosdk": "^3.7.0"
+  }
+}

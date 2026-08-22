@@ -1,0 +1,17 @@
+{
+  "secretScan": {
+    "calls": 2,
+    "failures": 0,
+    "revenueUSD": 0.02
+  },
+  "vulnCheck": {
+    "calls": 2,
+    "failures": 0,
+    "revenueUSD": 0.03
+  },
+  "licenseCheck": {
+    "calls": 2,
+    "failures": 0,
+    "revenueUSD": 0.02
+  }
+}
