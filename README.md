@@ -1,94 +1,271 @@
-# AgentGate
+# 🛡️ AgentGate
 
-AgentGate is a pay-per-call utility API for autonomous agents. It uses the official GoPlausible x402 packages to require exact payments on Algorand, delegates verification and settlement to the GoPlausible facilitator, and exposes a transparent usage-based trust score for each tool.
+**A pay-per-call safety toolkit for autonomous AI coding agents — powered by x402 on Algorand.**
 
-> **Important:** the repository uses the currently published package names `@x402/express`, `@x402/avm`, and `@x402/core`. The original PRD names (`@x402-avm/*`) refer to the earlier package naming scheme.
+Built for the **x402 Global Challenge PreHack — Bengaluru Edition**
+Theme: *Agentic Solutions: Powered by x402*
 
-## Implemented surface
+---
 
-| Route | Access | Price | Purpose |
-|---|---:|---:|---|
-| `GET /` | Free | — | Service metadata and tool catalog |
-| `GET /health` | Free | — | Health check |
-| `GET /reputation` | Free | — | Live local usage and trust scores |
-| `POST /summarize` | x402 | `$0.01` | Summarize text |
-| `POST /convert` | x402 | `$0.005` | Convert between currencies |
-| `POST /sentiment` | x402 | `$0.005` | Classify text sentiment |
+## 📖 Table of Contents
 
-The payment middleware is applied only to the three `POST` tool routes. An unpaid request receives HTTP 402. Once the facilitator verifies and settles the payment, the handler executes and the result is returned as JSON.
+- [The Problem](#-the-problem)
+- [The Solution](#-the-solution)
+- [Why It's Different (USP)](#-why-its-different-usp)
+- [Architecture](#-architecture)
+- [Verified Transaction](#-verified-x402-transaction-on-algorand-testnet)
+- [Tech Stack](#-tech-stack)
+- [API Reference](#-api-reference)
+- [Getting Started](#-getting-started)
+- [Testing](#-testing)
+- [Trust Score Formula](#-trust-score-formula)
+- [Roadmap](#-roadmap)
 
-## Setup
+---
+
+## 🧩 The Problem
+
+AI coding agents — Cursor, Claude Code, GitHub Copilot Agents, and similar tools — now write and deploy code **autonomously, often without human review**. This creates three real, growing risks:
+
+| Risk | What Can Go Wrong |
+|---|---|
+| 🔑 **Secret Leakage** | An agent hardcodes an API key, password, or token directly into shipped code |
+| 🐛 **Vulnerable Dependencies** | An agent installs an npm package with a known, unpatched security vulnerability |
+| ⚖️ **License Violations** | An agent copies GPL/AGPL-licensed code into a project that can't legally include it |
+
+There is currently **no standard, pay-as-you-go way** for an autonomous agent to check for these risks itself — without a human signing up for yet another SaaS subscription.
+
+---
+
+## 💡 The Solution
+
+**AgentGate** exposes three safety-check tools as x402-gated API endpoints. Any AI agent calls a tool, pays a few cents instantly — no signup, no API key management — and gets back a structured safety report.
+
+| Tool | Endpoint | Checks For | Price |
+|---|---|---|---|
+| 🔍 **Secret Scanner** | `POST /secret-scan` | AWS keys, API keys, passwords, private key blocks, JWT tokens, Slack tokens, GitHub tokens | **$0.01** |
+| 🛡️ **Vulnerability Checker** | `POST /vuln-check` | Known CVEs in npm packages, via the live [OSV.dev](https://osv.dev) database | **$0.015** |
+| 📜 **License Checker** | `POST /license-check` | Risky copyleft licenses (GPL, AGPL, LGPL, SSPL) in dependencies | **$0.01** |
+
+---
+
+## 🏆 Why It's Different (USP)
+
+Most agent-facing APIs stop at "pay to use a tool." AgentGate adds a layer most don't: **a live, verifiable trust score**, built entirely from real, settled on-chain payments — not self-reported ratings, not fake reviews.
+
+> Any agent can call `GET /reputation` — for free — before spending a single cent, to check whether a tool is actually reliable.
+
+This turns raw payment history into a transparent reputation system, solving *both* problems facing the emerging agent economy: **payment friction** and **trust discovery**.
+
+---
+
+## 🏗️ Architecture
+
+```
+                         ┌─────────────────────────┐
+                         │     AI Coding Agent      │
+                         │   (Client / Requester)   │
+                         └────────────┬─────────────┘
+                                      │
+                     1. POST /secret-scan (no payment)
+                                      │
+                                      ▼
+                         ┌─────────────────────────┐
+                         │     AgentGate Server      │
+                         │   (Node.js + Express)    │
+                         │                          │
+                         │  ┌────────────────────┐  │
+                         │  │ x402 Payment Gate  │  │◄──── 2. HTTP 402
+                         │  │ (@x402/express)    │  │      Payment Required
+                         │  └─────────┬──────────┘  │      + price + address
+                         └────────────┼─────────────┘
+                                      │
+                     3. Agent signs & attaches payment
+                          (X-PAYMENT header)
+                                      │
+                                      ▼
+                         ┌─────────────────────────┐
+                         │   GoPlausible Facilitator │
+                         │   (verify + settle)      │
+                         └────────────┬─────────────┘
+                                      │
+                        4. Settles on-chain
+                                      ▼
+                         ┌─────────────────────────┐
+                         │   Algorand Blockchain    │
+                         │       (Testnet)          │
+                         └────────────┬─────────────┘
+                                      │
+                        5. Payment confirmed
+                                      ▼
+                         ┌─────────────────────────┐
+                         │   Tool Handler Executes   │
+                         │  secret-scan / vuln-check │
+                         │      / license-check      │
+                         └────────────┬─────────────┘
+                                      │
+                    6. Result + Trust Score Update
+                                      ▼
+                         ┌─────────────────────────┐
+                         │  usageTracker.js          │
+                         │  (data/usage.json)        │
+                         │  → GET /reputation        │
+                         └─────────────────────────┘
+                                      │
+                    7. JSON response returned to agent
+```
+
+**In short:** every safety check is gated by a real Algorand payment, and every real payment feeds a transparent, agent-readable trust score.
+
+---
+
+## ✅ Verified x402 Transaction on Algorand Testnet
+
+A real, settled transaction from this project — independently verifiable:
+
+🔗 **[View on Lora Testnet Explorer](https://lora.algokit.io/testnet/transaction/KBWIMM762UQODT7E64HYDFKCMXLUYME6F4WARTLIWYWUPYKPBFWA)**
+
+| Field | Value |
+|---|---|
+| Type | Asset Transfer |
+| Asset | USDC (ID `10458941`, Algorand Testnet) |
+| Amount | 0.01 USDC |
+| Note | `x402-payment-v2-...` (x402 protocol signature) |
+| Status | ✅ Confirmed on-chain |
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Payment Protocol | **x402** (HTTP-native "Payment Required" flow) |
+| Blockchain | **Algorand** (Testnet) |
+| Payment Settlement | **GoPlausible Facilitator** |
+| Payment Asset | **USDC** (Algorand Standard Asset) |
+| Backend Runtime | **Node.js** (ES Modules) |
+| Web Framework | **Express** |
+| x402 SDK | `@x402/express`, `@x402/core`, `@x402/avm`, `@x402/fetch` |
+| Vulnerability Data | **OSV.dev** (Google's free, public CVE database) |
+| Wallets | Pera Wallet (receiver) + programmatically generated Algorand account (agent) |
+
+---
+
+## 📡 API Reference
+
+| Endpoint | Method | Payment | Description |
+|---|---|---|---|
+| `/` | GET | Free | Service metadata and tool catalog |
+| `/health` | GET | Free | Health check |
+| `/reputation` | GET | Free | Live trust scores for every tool |
+| `/secret-scan` | POST | $0.01 | Scan code for leaked secrets |
+| `/vuln-check` | POST | $0.015 | Check npm packages for known CVEs |
+| `/license-check` | POST | $0.01 | Flag risky copyleft licenses |
+
+### Example Request
 
 ```bash
-cp .env.example .env
+curl -i -X POST http://localhost:4021/secret-scan \
+  -H "Content-Type: application/json" \
+  -d '{"code": "const apiKey = \"AKIAIOSFODNN7EXAMPLE\";"}'
+```
+
+**Unpaid response:**
+```json
+{
+  "error": "Payment Required",
+  "x402Version": 1,
+  "accepts": [{ "network": "algorand:...", "amount": "0.01", "payTo": "..." }]
+}
+```
+
+**After payment settles:**
+```json
+{
+  "tool": "secretScan",
+  "result": {
+    "safe": false,
+    "findingsCount": 1,
+    "findings": [{ "type": "AWS Access Key", "count": 1 }]
+  }
+}
+```
+
+---
+
+## 🚀 Getting Started
+
+### 1. Install dependencies
+```bash
 npm install
 ```
 
-Set `RESOURCE_PAY_TO` in `.env` to the Algorand address that should receive settled payments. Keep `.env` private; it is excluded from version control. The default network is the full Algorand Testnet CAIP-2 identifier currently advertised by GoPlausible.
+### 2. Configure environment
+```bash
+cp .env.example .env
+```
+Fill in `.env`:
+```dotenv
+RESOURCE_PAY_TO=<your Algorand Testnet address>
+FACILITATOR_URL=https://facilitator.goplausible.xyz
+X402_NETWORK=algorand:SGO1GKSzyE7IEPItTxCByw9x8FmnrCDexi9/cOUJOiI=
+PRICE_SECRET_SCAN=0.01
+PRICE_VULN_CHECK=0.015
+PRICE_LICENSE_CHECK=0.01
+```
 
-Start the service:
+### 3. Fund your Testnet wallet
+- Get test **ALGO** from the [Algorand Testnet Dispenser](https://lora.algokit.io/testnet/fund)
+- Get test **USDC** from the [Circle Testnet Faucet](https://faucet.circle.com) (select **Algorand Testnet**)
+- ⚠️ Your wallet must **opt in** to the USDC asset (`10458941`) before it can hold or send it — any Algorand wallet app (e.g. Pera) can do this from its "Add Asset" screen.
 
+### 4. Start the server
 ```bash
 npm start
 ```
+Server runs at `http://localhost:4021`.
 
-For local development without a payment address, the service starts in diagnostics-only mode. The public routes work and the paid tools are deliberately not exposed. Set `STRICT_PAYMENT_CONFIG=true` in deployment so a missing `RESOURCE_PAY_TO` is treated as a configuration error.
+---
 
-## Testing
+## 🧪 Testing
 
-Run syntax checks and public smoke checks:
-
+**Check the payment gate is live** (should return `HTTP 402`):
 ```bash
-npm run test:smoke
+curl -X POST http://localhost:4021/secret-scan -H "Content-Type: application/json" -d "{\"code\":\"test\"}"
 ```
 
-The smoke script checks `/health`, `/reputation`, and the unpaid behavior of `/summarize`. It never fabricates a payment.
-
-For a real Algorand Testnet settlement, fund a testnet agent account, set `AGENT_PRIVATE_KEY` to its base64-encoded private key, and run:
-
+**Run a real, paid agent simulation** (requires a funded agent account's `AGENT_PRIVATE_KEY` in `.env`):
 ```bash
 npm run test:agent
 ```
 
-The real agent uses `toClientAvmSigner`, `x402Client`, and `ExactAvmScheme` to sign the payment and retry each tool request. The resulting transaction IDs are returned by the x402 response flow and can be verified using an Algorand Testnet explorer such as [Lora](https://lora.algokit.io/testnet).
-
-## Tool examples
-
-The client sends ordinary JSON bodies; payment negotiation is handled by x402:
-
+**Check live trust scores:**
 ```bash
-curl -i http://localhost:4021/summarize \
-  -H 'content-type: application/json' \
-  -d '{"text":"AgentGate enables machine-to-machine payments for utility APIs."}'
+curl http://localhost:4021/reputation
 ```
 
-```bash
-curl -i http://localhost:4021/convert \
-  -H 'content-type: application/json' \
-  -d '{"amount":100,"from":"USD","to":"EUR"}'
+---
+
+## 📊 Trust Score Formula
+
 ```
-
-The currency tool first attempts a short-timeout request to a public exchange-rate endpoint and falls back to a small built-in rate table if that service is unavailable. Summarization and sentiment use deterministic local fallbacks unless `LLM_API_KEY` is configured for the optional Anthropic-compatible call path.
-
-## Trust score
-
-The local store at `data/usage.json` records successful settled-and-executed calls, handler failures after settlement, and revenue. A request that is rejected before settlement is not counted as usage. For each tool:
-
-```text
 successRate = calls / (calls + failures)
 volumeBonus = min(calls / 100, 1)
-trustScore = round((successRate * 0.7 + volumeBonus * 0.3) * 100)
+trustScore  = round((successRate × 0.7 + volumeBonus × 0.3) × 100)
 ```
 
-Writes use an atomic temporary-file replacement and a serialized write queue. This is suitable for the MVP and local judging. A production deployment should replace the file store with a shared database or an on-chain reputation ledger.
+- **70% weight** → how often the tool has worked correctly
+- **30% weight** → how much real, genuine usage it has (capped at 100 calls, so a tool can't fake trust by spamming itself)
 
-## Security notes
+---
 
-No private key is needed by the resource server. The only private key consumed by the repository is `AGENT_PRIVATE_KEY` in the optional test-agent script. Secrets are not returned in API responses, and the environment file is ignored by Git. Before mainnet deployment, use a dedicated receiving address, set strict payment configuration, add request-rate limits, and replace the local JSON store with durable shared storage.
+## 🗺️ Roadmap
 
-## Official references
+- [ ] Open the platform for third-party developers to list their own x402-powered safety tools
+- [ ] Revenue-sharing for tool contributors based on verified usage
+- [ ] Move the trust ledger fully on-chain for tamper-proof reputation records
+- [ ] Expand tool catalog: malicious code pattern detection, infra misconfiguration checks
+- [ ] Migrate from Algorand Testnet to Mainnet for production use
 
-[1]: https://github.com/GoPlausible/.github/blob/main/profile/algorand-x402-documentation/typescript/x402-avm-express-examples.md "GoPlausible x402 Express examples"
-[2]: https://github.com/GoPlausible/.github/blob/main/profile/algorand-x402-documentation/typescript/x402-avm-avm-examples.md "GoPlausible x402 AVM examples"
-[3]: https://facilitator.goplausible.xyz/guide "GoPlausible facilitator guide"
-[4]: https://x402.goplausible.xyz/ "GoPlausible x402 on Algorand overview"
+---
+
