@@ -244,6 +244,15 @@ npm run test:agent
 curl http://localhost:4021/reputation
 ```
 
+## 🌐 Live Demo
+
+**API Base URL:** https://agentgate-zifv.onrender.com
+
+Try it:
+```bash
+curl https://agentgate-zifv.onrender.com/reputation
+```
+
 ---
 
 ## 📊 Trust Score Formula
